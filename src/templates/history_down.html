@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}历史消息暂不可用 · Redis 聊天室{% endblock %}
+{% block content %}
+<section class="card down-card">
+  <h1>历史消息暂不可用</h1>
+  <p>MySQL 当前不可用，历史查询返回 503。实时聊天与消息发送仍由 Redis 承载，数据库恢复后归档会自动追平。</p>
+  <p><a class="btn" href="{{ url_for('history.history') }}">重试</a>
+     <a class="btn ghost" href="{{ url_for('chat.chat') }}">返回聊天室</a></p>
+</section>
+{% endblock %}

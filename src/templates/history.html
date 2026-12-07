@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}历史消息 · Redis 聊天室{% endblock %}
+{% block content %}
+<section class="card history-card">
+  <div class="chat-head">
+    <div>
+      <h1>历史消息</h1>
+      <p class="muted small">来自 MySQL，每页 {{ page_size }} 条，按主键游标向前翻页。</p>
+    </div>
+    <a class="back-link" href="{{ url_for('chat.chat') }}">返回聊天室</a>
+  </div>
+
+  {% if rows %}
+  <table class="history-table">
+    <thead>
+      <tr><th>#</th><th>昵称</th><th>内容</th><th>发送时间</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="id-cell">#{{ row.id }}</td>
+        <td class="nick-cell">{{ row.nickname }}</td>
+        <td class="content-cell">{{ row.content }}</td>
+        <td class="time-cell">{{ row.sent_at | fmt_time }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">暂无历史消息。</p>
+  {% endif %}
+
+  <div class="pager">
+    {% if has_more %}
+    <a class="btn" href="{{ url_for('history.history', before_id=next_before) }}">更早一页</a>
+    {% elif is_oldest %}
+    <span class="oldest-tip">已经是最早一页</span>
+    {% endif %}
+    {% if before_id %}
+    <a class="btn ghost" href="{{ url_for('history.history') }}">回到最新</a>
+    {% endif %}
+  </div>
+  {% if before_id %}<p class="muted small">当前使用游标 before_id={{ before_id }}，只查询 id 小于该值的记录。</p>{% endif %}
+</section>
+{% endblock %}

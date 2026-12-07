@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}聊天室 · Redis 聊天室{% endblock %}
+{% block content %}
+<section class="chat-layout">
+  <div class="chat-main card">
+    <div class="chat-head">
+      <div>
+        <h1>聊天室</h1>
+        <p class="muted small">首屏展示最近 20 条；热窗口最多 200 条，更早消息请查看历史。</p>
+      </div>
+      <div class="online-pill">在线 <strong id="online-count">{{ online.count }}</strong> 人</div>
+    </div>
+
+    <div id="messages" class="messages">
+      {% for m in messages %}
+      <article class="msg" data-key="{{ m.key }}">
+        <div class="msg-head">
+          <span class="msg-nick">{{ m.nickname }}</span>
+          <span class="msg-time">{{ m.sent_at | fmt_time }}</span>
+          <span class="msg-seq">#{{ m.seq }}</span>
+        </div>
+        <div class="msg-body">{{ m.content }}</div>
+      </article>
+      {% else %}
+      <p class="empty" id="empty-tip">还没有消息，发送第一条吧。</p>
+      {% endfor %}
+    </div>
+
+    <form id="send-form" class="send-form" autocomplete="off">
+      <label class="sr-only" for="content">消息内容</label>
+      <textarea id="content" name="content" rows="2" maxlength="500"
+                placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
+      <div class="send-row">
+        <span id="form-error" class="form-error"></span>
+        <span class="counter"><span id="counter">0</span>/500</span>
+        <button type="submit">发送</button>
+      </div>
+    </form>
+  </div>
+
+  <aside class="card online-card">
+    <h2>在线成员</h2>
+    <ul id="online-list" class="online-list">
+      {% for name in online.members %}
+      <li>{{ name }}</li>
+      {% endfor %}
+    </ul>
+    <p class="muted small">10 分钟无活动自动离线。</p>
+    <a class="history-link" href="{{ url_for('history.history') }}">查看历史消息</a>
+  </aside>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Redis 聊天室{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('chat.index') }}">Redis 聊天室</a>
+    {% if g.nickname %}
+    <nav class="nav">
+      <span class="who">{{ g.nickname }}</span>
+      <a href="{{ url_for('chat.chat') }}">聊天室</a>
+      <a href="{{ url_for('history.history') }}">历史消息</a>
+      <a class="logout" href="{{ url_for('auth.logout') }}">退出</a>
+    </nav>
+    {% endif %}
+  </header>
+
+  <div id="db-banner" class="db-banner" hidden>
+    MySQL 暂时不可用：实时聊天仍可继续，历史查询与归档将在数据库恢复后自动追平。
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-wrap">
+      {% for category, message in messages %}
+      <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

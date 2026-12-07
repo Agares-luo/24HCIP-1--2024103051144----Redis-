@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}登录 · Redis 聊天室{% endblock %}
+{% block content %}
+<section class="login-wrap">
+  <div class="card login-card">
+    <h1>进入聊天室</h1>
+    <p class="muted">输入 1 至 32 个字符的昵称。昵称并发唯一，占位成功后保持 30 分钟会话。</p>
+    {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('auth.login') }}" class="login-form">
+      <label for="nickname">昵称</label>
+      <input id="nickname" name="nickname" maxlength="32" required autofocus
+             value="{{ nickname or '' }}" placeholder="例如：张三">
+      <button type="submit">进入聊天室</button>
+    </form>
+    <p class="muted small">会话令牌保存在 HttpOnly Cookie 中，30 分钟无操作自动失效。</p>
+  </div>
+</section>
+{% endblock %}
