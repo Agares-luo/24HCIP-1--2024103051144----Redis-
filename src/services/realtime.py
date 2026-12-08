@@ -15,6 +15,7 @@ KEY_NICKNAMES = "chat:nicknames"
 KEY_HOT = "chat:hot"
 KEY_PENDING = "chat:pending"
 KEY_ONLINE = "chat:online"
+KEY_LAST_ACTIVE = "chat:last_active"
 KEY_HOT_LOCK = "chat:hot:lock"
 
 TOKEN_PREFIX = "chat:token:"
@@ -74,9 +75,38 @@ redis.call('DEL', KEYS[1])
 return 1
 """
 
+# 在线快照：原子清理超时成员以及 Set、Hash 中的残缺数据。
+_ONLINE_SNAPSHOT_LUA = """
+local cutoff = tonumber(ARGV[1])
+local active = {}
+local seen = {}
+local times = redis.call('HGETALL', KEYS[2])
+for i = 1, #times, 2 do
+  local nickname = times[i]
+  local last_active = tonumber(times[i + 1])
+  seen[nickname] = true
+  if redis.call('SISMEMBER', KEYS[1], nickname) == 0 then
+    redis.call('HDEL', KEYS[2], nickname)
+  elseif (not last_active) or last_active <= cutoff then
+    redis.call('SREM', KEYS[1], nickname)
+    redis.call('HDEL', KEYS[2], nickname)
+  else
+    table.insert(active, nickname)
+  end
+end
+local members = redis.call('SMEMBERS', KEYS[1])
+for _, nickname in ipairs(members) do
+  if not seen[nickname] then
+    redis.call('SREM', KEYS[1], nickname)
+  end
+end
+return active
+"""
+
 _login_script = None
 _push_script = None
 _logout_script = None
+_online_snapshot_script = None
 
 
 def _scripts():
@@ -223,23 +253,32 @@ def touch_online(nickname):
     now = time.time()
     r = get_redis()
     pipe = r.pipeline()
-    pipe.zadd(KEY_ONLINE, {nickname: now})
-    pipe.zremrangebyscore(KEY_ONLINE, "-inf", now - timeout)
+    pipe.sadd(KEY_ONLINE, nickname)
+    pipe.hset(KEY_LAST_ACTIVE, nickname, now)
     pipe.expire(KEY_ONLINE, timeout * 2)
+    pipe.expire(KEY_LAST_ACTIVE, timeout * 2)
     pipe.execute()
 
 
 def online_snapshot():
+    global _online_snapshot_script
     timeout = current_app.config["ONLINE_TIMEOUT_SECONDS"]
-    now = time.time()
+    cutoff = time.time() - timeout
     r = get_redis()
-    pipe = r.pipeline()
-    pipe.zremrangebyscore(KEY_ONLINE, "-inf", now - timeout)
-    pipe.zrange(KEY_ONLINE, 0, -1)
-    pipe.zcard(KEY_ONLINE)
-    _, members, count = pipe.execute()
-    return {"count": int(count), "members": members}
+    if _online_snapshot_script is None:
+        _online_snapshot_script = r.register_script(_ONLINE_SNAPSHOT_LUA)
+    members = _online_snapshot_script(
+        keys=[KEY_ONLINE, KEY_LAST_ACTIVE],
+        args=[cutoff],
+        client=r,
+    )
+    members = sorted(members)
+    return {"count": len(members), "members": members}
 
 
 def remove_online(nickname):
-    get_redis().zrem(KEY_ONLINE, nickname)
+    r = get_redis()
+    pipe = r.pipeline()
+    pipe.srem(KEY_ONLINE, nickname)
+    pipe.hdel(KEY_LAST_ACTIVE, nickname)
+    pipe.execute()

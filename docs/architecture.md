@@ -58,9 +58,9 @@ flowchart LR
 
 ### 路径 5：在线用户与登出
 
-1. 登录、发送、页面轮询、1 分钟心跳都会 `ZADD chat:online <时间戳> <昵称>`。
-2. 每次读写在线集合前用 `ZREMRANGEBYSCORE -inf (now-600)` 清理 10 分钟无活动成员。
-3. 登出：删除 `chat:token:<token>` 与 `chat:nicktoken:<昵称>`（仅当令牌匹配），`ZREM` 在线集合，写审计 `logout`，删除 Cookie。
+1. 登录、发送、页面轮询、1 分钟心跳都会同时 `SADD chat:online <昵称>` 与 `HSET chat:last_active <昵称> <时间戳>`，并把两个 key 的 TTL 续到 1200 秒（2 × 10 分钟）。
+2. 读取在线列表前用 Lua 原子清理：Hash 中缺时间、时间非法或早于 `now-600` 的成员从 Set 与 Hash 同时删除；只在 Set 或只在 Hash 中残留的孤儿数据一并清除，避免两边不一致。
+3. 登出：删除 `chat:token:<token>` 与 `chat:nicktoken:<昵称>`（仅当令牌匹配），`SREM chat:online` + `HDEL chat:last_active`，写审计 `logout`，删除 Cookie。
 
 ### 路径 6：故障分支
 
@@ -87,7 +87,8 @@ flowchart LR
 | `chat:nicktoken:<昵称>` | String | 1800 秒滑动 | 不能 |
 | `chat:hot` | List | `LTRIM 0 199` | 能，从 `message` 最近 200 条重建 |
 | `chat:pending` | List | 归档后移除 | 不需要 |
-| `chat:online` | ZSet | 10 分钟无活动清理 | 不能，易失状态 |
+| `chat:online` | Set | 10 分钟无活动由 Lua 清理，TTL 1200 秒 | 不能，易失状态 |
+| `chat:last_active` | Hash | 与在线集合同步清理，TTL 1200 秒 | 不能，易失状态 |
 | `chat:ratelimit:<昵称>:<摘要>` | String | 120 秒 | 不需要 |
 | `chat:seq:<昵称>` | String | 不过期 | 能，从 `MAX(seq)` 重建 |
 
